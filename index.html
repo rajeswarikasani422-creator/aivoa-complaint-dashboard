@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>AIVOA Complaint Dashboard</title>
+  <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/redux@4/dist/redux.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #0f1117; color: #eee; padding: 30px; }
+    .container { display: flex; gap: 20px; }
+    .panel { flex: 1; background: #1a1d27; border-radius: 10px; padding: 20px; }
+    h2 { margin-top: 0; font-size: 18px; color: #9ca3af; }
+    textarea { width: 100%; height: 150px; background: #0f1117; color: #eee; border: 1px solid #333; border-radius: 6px; padding: 10px; }
+    button { background: #4f46e5; color: white; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; margin-top: 10px; }
+    button:disabled { background: #333; cursor: not-allowed; }
+    .field { margin-bottom: 12px; }
+    .label { font-size: 12px; color: #9ca3af; }
+    .value { font-size: 15px; }
+    .severity-Critical { color: #ef4444; font-weight: bold; }
+    .severity-Major { color: #f59e0b; font-weight: bold; }
+    .severity-Minor { color: #10b981; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { createStore } = Redux;
+    const { useState } = React;
+
+    const initialState = { result: null };
+    function complaintReducer(state = initialState, action) {
+      if (action.type === "SET_RESULT") {
+        return { ...state, result: action.payload };
+      }
+      return state;
+    }
+    const store = createStore(complaintReducer);
+
+    const API_URL = "https://undated-buddhism-roundness.ngrok-free.dev/log-complaint";
+
+    function App() {
+      const [complaintText, setComplaintText] = useState("");
+      const [result, setResult] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState(null);
+
+      async function handleSubmit() {
+        setLoading(true);
+        setError(null);
+        try {
+          const res = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ complaint_text: complaintText })
+          });
+          if (!res.ok) throw new Error("Server error: " + res.status);
+          const data = await res.json();
+          store.dispatch({ type: "SET_RESULT", payload: data });
+          setResult(data);
+        } catch (err) {
+          setError(err.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      return (
+        <div>
+          <h1>AIVOA Complaint Dashboard</h1>
+          <textarea
+            placeholder="Paste customer complaint text here..."
+            value={complaintText}
+            onChange={(e) => setComplaintText(e.target.value)}
+          />
+          <br />
+          <button onClick={handleSubmit} disabled={loading || !complaintText}>
+            {loading ? "Processing..." : "Log Complaint"}
+          </button>
+          {error && <p style={{ color: "#ef4444" }}>Error: {error}</p>}
+
+          {result && (
+            <div className="container">
+              <div className="panel">
+                <h2>Customer Complaint Log</h2>
+                <div className="field">
+                  <div className="label">Product Name</div>
+                  <div className="value">{result.product_name}</div>
+                </div>
+                <div className="field">
+                  <div className="label">Batch Number</div>
+                  <div className="value">{result.batch_number}</div>
+                </div>
+                <div className="field">
+                  <div className="label">Facility / Site</div>
+                  <div className="value">{result.facility_site}</div>
+                </div>
+                <div className="field">
+                  <div className="label">Defect Description</div>
+                  <div className="value">{result.defect_description}</div>
+                </div>
+              </div>
+              <div className="panel">
+                <h2>AI Copilot Risk Assessment</h2>
+                <div className="field">
+                  <div className="label">Severity</div>
+                  <div className={"value severity-" + result.severity}>{result.severity}</div>
+                </div>
+                <div className="field">
+                  <div className="label">Suggested Next Action</div>
+                  <div className="value">{result.suggested_action}</div>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
